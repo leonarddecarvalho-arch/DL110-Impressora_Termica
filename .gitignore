@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+*.jsonl
+settings.json
+history.jsonl
+catalog/
+dist/
+*.zip
+.env
