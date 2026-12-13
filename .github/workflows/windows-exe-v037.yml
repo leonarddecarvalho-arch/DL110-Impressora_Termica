@@ -1,0 +1,47 @@
+name: Windows standalone EXE v0.3.7
+on:
+  push:
+    paths:
+      - '.github/workflows/windows-exe-v037.yml'
+      - 'GF_MAC_Label_Studio_Windows.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python -m pip install -r requirements.txt pyinstaller==6.17.0
+      - run: python -m unittest -v test_v037
+      - run: python GF_MAC_Label_Studio_Windows.py --smoke-test
+      - name: Build standalone GUI
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --collect-all bleak --name DL110_Label_Studio_v0.3.7_Windows_x64 GF_MAC_Label_Studio_Windows.py
+      - name: Offline executable smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path 'dist/DL110_Label_Studio_v0.3.7_Windows_x64.exe') -ArgumentList '--smoke-test' -PassThru
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'GUI timeout' }
+          if ($p.ExitCode -ne 0) { throw "GUI exit code $($p.ExitCode)" }
+          $file = Get-Item 'dist/DL110_Label_Studio_v0.3.7_Windows_x64.exe'
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($file.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS-Windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DL110-Windows-x64
+          path: dist/*
+          if-no-files-found: error
+      - name: Publish separate Windows prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release view v0.3.7-windows 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create v0.3.7-windows dist/DL110_Label_Studio_v0.3.7_Windows_x64.exe dist/SHA256SUMS-Windows --prerelease --title "DL110 Label Studio v0.3.7 Windows x64" --notes "Standalone unsigned Windows executable. Offline GUI smoke test only; physical Bluetooth validation pending. No Python installation required."
+            if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
+          }
