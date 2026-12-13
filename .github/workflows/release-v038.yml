@@ -1,0 +1,68 @@
+name: Test, package and publish v0.3.8 prerelease
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  regression:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v test_v038
+  test-and-release:
+    needs: regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Python syntax validation
+        run: python -m py_compile GF_MAC_Label_Studio_v038.py GF_MAC_Transport_v038.py test_v038.py
+      - name: Computational regression (no Bluetooth)
+        run: python -m unittest -v test_v038
+      - name: Build deterministic ZIP and SHA-256 manifest
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, zipfile
+          files=["GF_MAC_Label_Studio_v038.py","GF_MAC_Transport_v038.py","test_v038.py","requirements.txt","README.md","README.pt-BR.md","CREDITS.md","RELEASE_NOTES_v038.md"]
+          out=pathlib.Path("dist")
+          out.mkdir(exist_ok=True)
+          target=out/"DL110_Label_Studio_v0.3.8.zip"
+          with zipfile.ZipFile(target,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+              for name in sorted(files):
+                  data=pathlib.Path(name).read_bytes()
+                  info=zipfile.ZipInfo("DL110_Label_Studio_v0.3.8/"+name,date_time=(2026,12,13,0,0,0))
+                  info.compress_type=zipfile.ZIP_DEFLATED
+                  z.writestr(info,data)
+          sha=hashlib.sha256(target.read_bytes()).hexdigest()
+          (out/"SHA256SUMS").write_text(f"{sha}  {target.name}\n",encoding="ascii")
+          assert hashlib.sha256(target.read_bytes()).hexdigest()==sha
+          print("PASS package SHA-256",sha,"bytes",target.stat().st_size)
+          PY
+      - name: Upload tested package
+        uses: actions/upload-artifact@v4
+        with:
+          name: DL110_Label_Studio_v0.3.8
+          path: dist/*
+          if-no-files-found: error
+      - name: Publish public experimental prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.3.8 >/dev/null 2>&1; then
+            echo 'Release already exists; preserving previously published assets.'
+          else
+            gh release create v0.3.8 dist/DL110_Label_Studio_v0.3.8.zip dist/SHA256SUMS --prerelease --title 'DL110 Label Studio v0.3.8 — experimental' --notes-file RELEASE_NOTES_v038.md
+          fi
