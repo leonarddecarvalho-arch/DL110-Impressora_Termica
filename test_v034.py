@@ -72,7 +72,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(tr.preview(down).getpixel((50,31)),0)
         self.assertEqual(tr.shift(pkt,0.05,0),pkt)
         with self.assertRaises(ValueError):
-            tr.shift(pkt,5,0)
+            tr.shift(pkt,0,-5)
 
     def test_settings_persist(self):
         with tempfile.TemporaryDirectory() as tmp:
