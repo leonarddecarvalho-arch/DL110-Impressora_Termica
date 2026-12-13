@@ -1,7 +1,7 @@
 """GF-MAC v0.3.4 — lotes experimentais, acionamento exclusivamente local."""
 import asyncio, datetime, hashlib, json, os, queue, shutil, threading, uuid
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageTk
+from PIL import Image, ImageDraw, ImageFont
 import GF_MAC_Transport_v034 as base
 
 ROOT=Path(__file__).resolve().parent
@@ -95,6 +95,7 @@ def ensure_demo_catalog(folder):
 def gui():
     import tkinter as tk
     from tkinter import ttk,messagebox,filedialog
+    from PIL import ImageTk
     root=tk.Tk();root.title("GF-MAC Label Studio v0.3.4 — lotes em homologação");root.geometry("980x650")
     HOME.mkdir(parents=True,exist_ok=True); usercat=HOME/"catalog";usercat.mkdir(exist_ok=True)
     try: cfg=load_settings()
